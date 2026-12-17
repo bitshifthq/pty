@@ -1,0 +1,219 @@
+{
+  "anyvm_launcher": {
+    "url": "https://raw.githubusercontent.com/anyvm-org/anyvm/9b532b00e679f616357fa00494dbb352d990e02b/anyvm.py",
+    "sha256": "f10734fb0ab2cad61a2dc9050ab6042705c85d66ec1307bd9ebb711a189d41cb"
+  },
+  "guests": [
+    {
+      "id": "pty-server-2019",
+      "name": "windows-server-2019-x64",
+      "os": "windows",
+      "release": "2019",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "windows",
+      "native_arch": "X64",
+      "build": 17763,
+      "image": {
+        "ref": "ghcr.io/dockur/windows@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea"
+      }
+    },
+    {
+      "id": "ubuntu-2404-ppc64le",
+      "os": "linux",
+      "release": "24.04",
+      "arch": "ppc64le",
+      "runner": "ubuntu-24.04",
+      "backend": "qemu",
+      "system": "ubuntu",
+      "image": {
+        "url": "https://cloud-images.ubuntu.com/noble/20261215/noble-server-cloudimg-ppc64el.img",
+        "checksum": {
+          "algorithm": "sha256",
+          "digest": "61e75c43a9ba0fe8682573fa9bd3135a7dbdbed29efdf2ff6ac4e00e78db9b2b"
+        }
+      },
+      "disk_growth": "+6G",
+      "emulator": {
+        "url": "https://github.com/anyvm-org/ubuntu-builder/releases/download/v2.0.9/qemu-10.2.3-ppc64le-noble.tar.zst",
+        "sha256": "b7c952bfd0be85eabcbbe65bcb9bab51d355b6000051c514000036b52df7f831"
+      }
+    },
+    {
+      "id": "ubuntu-2404-s390x",
+      "os": "linux",
+      "release": "24.04",
+      "arch": "s390x",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "ubuntu",
+      "cpu": "s390x",
+      "builder": "2.0.9"
+    },
+    {
+      "id": "amazon-linux-2023-arm64",
+      "os": "linux",
+      "release": "2023",
+      "arch": "arm64",
+      "runner": "ubuntu-24.04-arm",
+      "backend": "qemu",
+      "system": "amazon",
+      "image": {
+        "url": "https://cdn.amazonlinux.com/al2023/os-images/2023.12.20261215.0/kvm-arm64/al2023-kvm-2023.12.20261215.0-kernel-6.1-arm64.xfs.gpt.qcow2",
+        "checksum": {
+          "algorithm": "sha256",
+          "digest": "8ab4e187b1a7ca62a170b7dca0a693145930d9cbf2cb0fe98edd84a215f8a347"
+        }
+      }
+    },
+    {
+      "id": "alpine-3251-amd64",
+      "os": "linux",
+      "release": "3.25.1",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "qemu",
+      "system": "alpine",
+      "image": {
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.1-x86_64-cloudinit-r0.qcow2",
+        "checksum": {
+          "algorithm": "sha512",
+          "digest": "4d63904efaf98fa2ac46b15a5ba5260e961e8638c328705ff410aa7246211d4c68c91b736d2a442b562cf3521ea7428b107a08d97b7de60db2610db8fd5bf641"
+        }
+      },
+      "disk_growth": "+6G"
+    },
+    {
+      "id": "alpine-3251-arm64",
+      "os": "linux",
+      "release": "3.25.1",
+      "arch": "arm64",
+      "runner": "ubuntu-24.04-arm",
+      "backend": "qemu",
+      "system": "alpine",
+      "image": {
+        "url": "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/cloud/alpine-3.25.1-aarch64-cloudinit-r0.qcow2",
+        "checksum": {
+          "algorithm": "sha512",
+          "digest": "159a1f9902105e22e678798c7a5ab841c20373db275d5465ad7d9cef5b051673ade25f374c1a1c63ce7d75dd1f9e09b4b58158df9ad6a2a2582daa50ec48c8f1"
+        }
+      },
+      "disk_growth": "+6G"
+    },
+    {
+      "id": "openeuler-2403-sp4-loong64",
+      "os": "linux",
+      "release": "24.03-LTS-SP4",
+      "arch": "loong64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "openeuler",
+      "cpu": "loongarch64",
+      "builder": "2.0.6",
+      "emulator": {
+        "url": "https://download.qemu.org/qemu-11.1.4.tar.xz",
+        "sha256": "2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458"
+      }
+    },
+    {
+      "id": "freebsd-151-amd64",
+      "os": "freebsd",
+      "release": "15.1",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "freebsd",
+      "cpu": "x86_64",
+      "builder": "2.3.2"
+    },
+    {
+      "id": "freebsd-151-arm64",
+      "os": "freebsd",
+      "release": "15.1",
+      "arch": "arm64",
+      "runner": "ubuntu-24.04-arm",
+      "backend": "anyvm",
+      "system": "freebsd",
+      "cpu": "aarch64",
+      "builder": "2.3.2"
+    },
+    {
+      "id": "openbsd-80-amd64",
+      "os": "openbsd",
+      "release": "8.0",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "openbsd",
+      "cpu": "x86_64",
+      "builder": "2.1.1"
+    },
+    {
+      "id": "openbsd-80-arm64",
+      "os": "openbsd",
+      "release": "8.0",
+      "arch": "arm64",
+      "runner": "ubuntu-24.04-arm",
+      "backend": "anyvm",
+      "system": "openbsd",
+      "cpu": "aarch64",
+      "builder": "2.1.1"
+    },
+    {
+      "id": "netbsd-111-amd64",
+      "os": "netbsd",
+      "release": "11.1",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "netbsd",
+      "cpu": "x86_64",
+      "builder": "2.3.2"
+    },
+    {
+      "id": "netbsd-111-arm64",
+      "os": "netbsd",
+      "release": "11.1",
+      "arch": "arm64",
+      "runner": "ubuntu-24.04-arm",
+      "backend": "anyvm",
+      "system": "netbsd",
+      "cpu": "aarch64",
+      "builder": "2.3.2"
+    },
+    {
+      "id": "dragonfly-642-amd64",
+      "os": "dragonfly",
+      "release": "6.4.2",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "dragonflybsd",
+      "cpu": "x86_64",
+      "builder": "2.0.8"
+    },
+    {
+      "id": "solaris-114-cbe-amd64",
+      "os": "solaris",
+      "release": "11.4",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "solaris",
+      "cpu": "x86_64",
+      "builder": "2.0.8",
+      "build": "11.4.90.212.0"
+    },
+    {
+      "id": "omnios-r151060-amd64",
+      "os": "illumos",
+      "release": "r151060",
+      "arch": "amd64",
+      "runner": "ubuntu-24.04",
+      "backend": "anyvm",
+      "system": "omnios",
+      "cpu": "x86_64",
+      "builder": "2.1.4"
+    }
+  ]
+}

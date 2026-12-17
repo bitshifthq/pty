@@ -1,0 +1,234 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: local
+  GOWORK: 'off'
+
+jobs:
+  prepare:
+    name: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      go-version: ${{ steps.toolchain.outputs.version }}
+      guest-matrices: ${{ steps.guests.outputs.matrices }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache-dependency-path: go.sum
+      - name: resolve go version
+        id: toolchain
+        shell: bash
+        run: |
+          go version
+          version="$(go env GOVERSION)"
+          if [[ ! "$version" =~ ^go[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable Go release, found $version." >&2
+            exit 1
+          fi
+          printf 'version=%s\n' "${version#go}" >> "$GITHUB_OUTPUT"
+      - name: checks
+        run: sh .github/scripts/check-go.sh
+      - name: build guest matrices
+        id: guests
+        shell: bash
+        run: |
+          matrices="$(jq -ec '
+            .guests
+            | if any(.[]; (.id | type) != "string" or .id == "")
+                or length != (unique_by(.id) | length)
+              then error("Guest IDs must be nonempty strings and unique")
+              elif any(.[]; .backend != "windows" and .backend != "qemu" and .backend != "anyvm")
+              then error("Every guest must specify a supported backend")
+              else .
+              end
+            | {
+                windows: {include: map(select(.backend == "windows"))},
+                unix: {include: map(select(.backend != "windows") |
+                  . + {platform: (.id | sub("-amd64$"; "-x64"))})}
+              }
+            | if (.windows.include | length) == 0 or (.unix.include | length) == 0
+              then error("Both guest matrices must have entries")
+              else .
+              end
+          ' .github/pty-guests.json)"
+          printf 'matrices=%s\n' "$matrices" >> "$GITHUB_OUTPUT"
+
+  test-pty-native:
+    name: test-pty-${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      GO_VERSION: ${{ needs.prepare.outputs.go-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04, os: linux, arch: amd64 }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm, os: linux, arch: arm64 }
+          - { platform: macos-x64, runner: macos-15-intel, os: darwin, arch: amd64 }
+          - { platform: macos-arm64, runner: macos-15, os: darwin, arch: arm64 }
+          - { platform: windows-server-2022-x64, runner: windows-2022, os: windows, arch: amd64, native_arch: X64, build: 20348 }
+          - { platform: windows-server-2025-x64, runner: windows-2025, os: windows, arch: amd64, native_arch: X64, build: 26100 }
+          - { platform: windows-11-arm64, runner: windows-11-arm, os: windows, arch: arm64, native_arch: Arm64, build: 0 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go.sum
+      - name: verify macos version
+        if: matrix.os == 'darwin'
+        run: |
+          version="$(sw_vers -productVersion)"
+          echo "macOS $version"
+          case "$version" in 15|15.*) ;; *) exit 1 ;; esac
+      - name: verify windows version and architecture
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: ./.github/scripts/check-windows.ps1 -Architecture ${{ matrix.native_arch }} -Build ${{ matrix.build }}
+      - name: build and test
+        shell: bash
+        env:
+          TARGET_OS: ${{ matrix.os }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: &runtime_checks |
+          set -eu
+          export GOTOOLCHAIN=local GOWORK=off
+
+          : "${GO_VERSION:?Set GO_VERSION to the exact Go version selected for CI}"
+          if ! command -v go >/dev/null 2>&1; then
+              echo "Go $GO_VERSION is required on this runner, and go is missing from PATH." >&2
+              exit 1
+          fi
+          go version
+          version="$(go env GOVERSION)"
+          if [ "$version" != "go$GO_VERSION" ]; then
+              echo "Go $GO_VERSION is required on this runner, found $version." >&2
+              exit 1
+          fi
+          expected_host="$TARGET_OS/${HOST_ARCH:-$TARGET_ARCH}"
+          expected_target="$TARGET_OS/$TARGET_ARCH"
+          host="$(go env GOHOSTOS)/$(go env GOHOSTARCH)"
+          target="$(go env GOOS)/$(go env GOARCH)"
+          if [ "$host" != "$expected_host" ] || [ "$target" != "$expected_target" ]; then
+              echo "Go host/target: $host -> $target, expected $expected_host -> $expected_target" >&2
+              exit 1
+          fi
+          if [ "$TARGET_OS" = darwin ]; then
+              ulimit -Sn 2048
+          fi
+
+          results="$(mktemp "${TMPDIR:-/tmp}/pty-results.XXXXXXXXXX")"
+          trap 'rm -f "$results"' 0
+          go build ./...
+          if ! go test -count=1 -timeout=5m -json . > "$results"; then
+              cat "$results"
+              exit 1
+          fi
+          cat "$results"
+          awk '
+              /"Action"[[:space:]]*:[[:space:]]*"skip"/ { skipped = 1 }
+              /"Action"[[:space:]]*:[[:space:]]*"pass"/ && /"Test":/ { passed = 1 }
+              END {
+                  if (skipped || !passed) {
+                      print "The suite must pass tests with zero skips."
+                      exit 1
+                  }
+              }
+          ' "$results"
+
+  test-pty-windows-386:
+    name: test-pty-windows-386-on-x64
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      GO_VERSION: ${{ needs.prepare.outputs.go-version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go.sum
+      - name: build and test
+        shell: bash
+        env:
+          GOARCH: '386'
+          TARGET_OS: windows
+          HOST_ARCH: amd64
+          TARGET_ARCH: '386'
+        run: *runtime_checks
+
+  test-pty-windows-guest:
+    name: test-pty-${{ matrix.name }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      matrix: ${{ fromJSON(needs.prepare.outputs.guest-matrices).windows }}
+    env:
+      GO_VERSION: ${{ needs.prepare.outputs.go-version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build and test
+        env:
+          PTY_GUEST: ${{ toJSON(matrix) }}
+        run: bash .github/scripts/windows-vm.sh
+
+  test-pty-unix-guest:
+    name: test-pty-${{ matrix.platform }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      GO_VERSION: ${{ needs.prepare.outputs.go-version }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.guest-matrices).unix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build and test
+        env:
+          PTY_GUEST: ${{ toJSON(matrix) }}
+          RUNTIME_CHECKS: *runtime_checks
+        run: bash .github/scripts/unix-vm.sh
+
+  checks:
+    name: checks
+    if: always()
+    needs: [prepare, test-pty-native, test-pty-windows-386, test-pty-windows-guest, test-pty-unix-guest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GO_VERSION: ${{ needs.prepare.outputs.go-version }}
+      RESULTS: ${{ toJSON(needs.*.result) }}
+    steps:
+      - name: verify required checks
+        run: |
+          echo "Resolved Go version: $GO_VERSION"
+          if ! jq -e 'length > 0 and all(.[]; . == "success")' <<< "$RESULTS" >/dev/null; then
+            echo "Every required job must pass. Results: $RESULTS" >&2
+            exit 1
+          fi
